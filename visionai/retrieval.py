@@ -1,33 +1,43 @@
+"""Offline catalog retrieval with optional pretrained CLIP embeddings."""
+import math
+import os
+import re
 from functools import lru_cache
-import torch
-import torch.nn.functional as F
-from PIL import Image
-from transformers import CLIPModel, CLIPProcessor
-from catalog import ROOT, build
+from PIL import Image, ImageChops
+from catalog import build, ROOT
+
+ALIASES = {"bag":"tote", "shopping":"tote", "cup":"mug", "coffee":"mug", "tee":"shirt",
+           "green":"sage", "blue":"navy", "yellow":"gold", "pink":"coral"}
+
+def descriptor(image):
+    thumbnail = image.convert("RGB").resize((24, 24))
+    background = Image.new("RGB", thumbnail.size, thumbnail.getpixel((0, 0)))
+    pixels = ImageChops.difference(thumbnail, background).getdata()
+    return tuple(channel / 255 for pixel in pixels for channel in pixel)
 
 @lru_cache(maxsize=1)
-def index():
-    items = build()
-    name = "openai/clip-vit-base-patch32"
-    model = CLIPModel.from_pretrained(name).eval()
-    processor = CLIPProcessor.from_pretrained(name)
-    images = [Image.open(ROOT / (item["id"]+".png")).convert("RGB") for item in items]
-    with torch.inference_mode():
-        pixels = processor(images=images,return_tensors="pt").pixel_values
-        vectors = model.visual_projection(model.vision_model(pixel_values=pixels).pooler_output)
-    return items,model,processor,F.normalize(vectors)
+def catalog_vectors():
+    vectors = {}
+    for item in build():
+        with Image.open(ROOT / (item["id"] + ".png")) as image:
+            vectors[item["id"]] = descriptor(image)
+    return vectors
 
-@torch.inference_mode()
-def rank(text=None,image=None,related=None):
-    items,model,processor,vectors = index()
-    if related:
-        idx = next(i for i,item in enumerate(items) if item["id"]==related)
-        query = vectors[idx:idx+1]
-    elif image is not None:
-        pixels = processor(images=image,return_tensors="pt").pixel_values
-        query = model.visual_projection(model.vision_model(pixel_values=pixels).pooler_output)
+def rank(text=None, image=None, related=None):
+    if os.getenv("VISION_ENGINE", "pillow") == "clip":
+        from clip_engine import rank as clip_rank
+        return clip_rank(text=text, image=image, related=related)
+    items = build()
+    if image is not None or related:
+        vectors = catalog_vectors()
+        query = vectors[related] if related else descriptor(image)
+        def score(item):
+            vector = vectors[item["id"]]
+            return 1 - math.sqrt(sum((x-y)**2 for x,y in zip(query,vector)) / len(query))
     else:
-        tokens = processor(text=[text],return_tensors="pt",truncation=True)
-        query = model.text_projection(model.text_model(**tokens).pooler_output)
-    scores = (vectors @ F.normalize(query).T).flatten()
-    return [dict(items[i],score=round(scores[i].item(),4)) for i in scores.argsort(descending=True).tolist() if items[i]["id"]!=related]
+        tokens = re.findall(r"[a-z]+", (text or "").lower())
+        terms = {ALIASES.get(token, token) for token in tokens}
+        def score(item):
+            return len(terms.intersection(item["id"].split("-"))) / 2
+    results = [dict(item, score=round(score(item), 6)) for item in items if item["id"] != related]
+    return sorted(results, key=lambda item: -item["score"])

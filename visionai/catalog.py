@@ -7,7 +7,7 @@ ROOT = Path(__file__).parent / "catalog"
 def build():
     ROOT.mkdir(exist_ok=True)
     items = []
-    for color,ink in [("coral","#bc553f"),("navy","#253550"),("sage","#768b6b")]:
+    for color,ink in [("coral","#bc553f"),("navy","#253550"),("sage","#768b6b"),("gold","#bf962d")]:
         for kind in ["tote","mug","shirt"]:
             key = f"{color}-{kind}"
             path = ROOT / f"{key}.png"
