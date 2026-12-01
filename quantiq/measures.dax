@@ -1,0 +1,10 @@
+Portfolio NAV = SUM(Positions[value])
+
+Closing NAV =
+VAR LatestDay = MAX(Positions[day])
+RETURN CALCULATE([Portfolio NAV], Positions[day] = LatestDay)
+
+Window return =
+VAR FirstDay = MIN(Positions[day])
+VAR OpeningNAV = CALCULATE([Portfolio NAV], Positions[day] = FirstDay)
+RETURN DIVIDE([Closing NAV] - OpeningNAV, OpeningNAV)
