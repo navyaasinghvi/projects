@@ -2,7 +2,7 @@ import streamlit as st
 from pipeline import analyze, build
 st.set_page_config(page_title="QuantIQ",layout="wide")
 st.title("QuantIQ")
-st.caption("Buy-and-hold portfolios · 252 synthetic business-day closes · USD")
+st.caption("Buy-and-hold portfolios · 1,008 synthetic daily asset returns · USD")
 data = build()
 portfolio = st.selectbox("Portfolio",data.portfolio.unique())
 days = sorted(data.day.unique())

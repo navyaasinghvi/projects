@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>QuantIQ daily returns</title><style>body{max-width:850px;margin:5vh auto;padding:1rem;font:18px system-ui;color:#203e35}svg{width:100%;background:#eff4ef}select{font:inherit}output{display:block}</style><h1>Daily asset returns</h1><label>Security <select id="symbol"></select></label><p>Daily change from the previous business-day close. The horizontal line marks zero.</p><svg viewBox="0 0 760 240" aria-label="Daily percentage return line chart"><line x1="0" x2="760" y1="120" y2="120" stroke="#999"/><polyline fill="none" stroke="#17624b" stroke-width="2"/></svg><output></output><a href="reports/asset_returns.csv" download>Download all returns</a><script type="module">
+const response = await fetch('reports/asset_returns.csv');
+const rows = (await response.text()).trim().split(/\r?\n/).slice(1).map(row => row.split(','));
+const select = document.querySelector('select');
+for(const symbol of new Set(rows.map(row => row[1]))) select.add(new Option(symbol,symbol));
+function draw(){
+ const series=rows.filter(row=>row[1]===select.value);
+ const values=series.map(row=>Number(row[3]));
+ const extent=Math.max(...values.map(Math.abs)) || 1;
+ document.querySelector('polyline').setAttribute('points',values.map((v,i)=>[760*i/(values.length-1),120-110*v/extent].join(',')).join(' '));
+ document.querySelector('output').textContent=series.length+' returns · Low '+(100*Math.min(...values)).toFixed(2)+'% · High '+(100*Math.max(...values)).toFixed(2)+'%';
+}
+select.onchange=draw;draw();
+</script></html>
