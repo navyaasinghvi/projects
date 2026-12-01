@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>OrbitGuard</title><style>body{font:16px system-ui;margin:3rem auto;max-width:920px;padding:1rem;color:#1e3439}table{width:100%;border-collapse:collapse}th,td{text-align:left;border-bottom:1px solid #ddd;padding:.5em}label{display:block;margin:1rem 0}</style><h1>OrbitGuard</h1><p id="summary">Loading synthetic events…</p><label><input type="checkbox" checked> Show flagged events only</label><table><thead><tr><th>UTC time</th><th>Account</th><th>Event</th><th>Flag</th></tr></thead><tbody></tbody></table><script type="module">
+const events=await (await fetch('/events')).json();
+const flagged=events.filter(e=>e.alerts.length);
+document.querySelector('#summary').textContent=flagged.length+' flagged out of '+events.length+' synthetic events.';
+const filter=document.querySelector('input');
+function render(){const body=document.querySelector('tbody');body.replaceChildren();for(const e of filter.checked?flagged:events){const row=body.insertRow();for(const value of [e.time,e.actor,e.action,e.alerts.join(', ')])row.insertCell().textContent=value;}}
+filter.onchange=render;render();
+</script></html>
